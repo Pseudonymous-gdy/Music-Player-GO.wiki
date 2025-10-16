@@ -1,10 +1,15 @@
 Welcome to the Music-Player-GO wiki!
 
-Python Interface (models, algorithms in local recommendation)
+Release 1 (Sprint 2 only)
 ---
+This page introduces things we've come up in Sprint 2 of Release 1.
+
+## UI Design
+
+
+## Python Interface (models, algorithms in local recommendation)
 
 ### Key Interface
-
 **`class Recommender(storage, playlist)`**: class for local recommendation
 - `storage`: database/file to access for feature learning and update.
 - `playlist`: actual music in the playlist
