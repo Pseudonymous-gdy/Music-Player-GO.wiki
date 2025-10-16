@@ -1,7 +1,7 @@
 Welcome to the Music-Player-GO wiki!
 
-Release 1 (Sprint 2 only)
----
+# Release 1 (Sprint 2 only)
+
 This page introduces things we've come up in Sprint 2 of Release 1.
 
 ## UI Design
