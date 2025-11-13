@@ -46,6 +46,47 @@ graph TD
     API -->|"Feedback (x_t,a, reward)"| RL
     RL -->|Update parameters| STORE
 ```
+```mermaid
+sequenceDiagram
+    actor User as User
+    participant UI as Mobile App (Kotlin)
+    participant API as Recommendation API (Python)
+    participant ENC as SongFeatureEncoder
+    participant RL as Recommender (LinUCB + RNN)
+    participant STORE as Feature/Param Store
+
+    %% 用户触发播放
+    User ->> UI: Select playlist / press "Play"
+
+    %% 上传播放列表与歌曲信息
+    UI ->> API: POST /playlist (playlist metadata, song IDs)
+
+    %% 后端准备特征
+    API ->> STORE: Query existing song feature vectors
+    alt Some features missing
+        API ->> ENC: encode(songs)
+        ENC ->> STORE: save(feature vectors)
+    end
+    API ->> STORE: Load feature vectors for playlist
+
+    %% 调用强化学习推荐
+    API ->> RL: recommend(feature vectors, user context)
+    RL ->> STORE: Load LinUCB A,b and RNN state
+    RL -->> API: Top-N recommended song IDs
+
+    %% 返回推荐结果并播放
+    API -->> UI: Recommended songs (metadata)
+    UI ->> User: Display & play recommended song
+
+    %% 收集用户行为并反馈为奖励
+    loop While user is listening
+        User ->> UI: Play / skip / like / etc.
+        UI ->> API: Log user interaction
+        API ->> API: Compute reward from interaction
+        API ->> RL: feedback(x_t,a, reward)
+        RL ->> STORE: Update A,b and RNN state
+    end
+```
 
 ```mermaid
 classDiagram
