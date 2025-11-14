@@ -46,6 +46,8 @@ We hope to implement:
 
 
 ## Workflow & Design (Use case modelling)
+Our system follows a layered client–server architecture. At the presentation layer, the mobile UI (implemented in Kotlin) lets the user select or upload a playlist and then sends the playlist metadata and song identifiers to a Python-based recommendation API. In the service layer, this API orchestrates two core backend components: a music encoding module and a reinforcement learning (RL) recommender. The music encoder transforms raw song metadata and audio-derived attributes into fixed-length feature vectors and persists them in a feature store. The RL layer, implemented as a LinUCB-based recommender optionally augmented with an RNN user-preference model (not yet fully implemented) consumes these feature vectors and the current parameter store to select the next song to play. The API returns the recommended song information back to the UI, which starts playback and records user behaviors such as play, skip, and like. These interaction logs are aggregated into scalar rewards and uploaded to the backend, where the RL component updates its LinUCB matrices and RNN state and writes updated parameters back to storage. This feedback loop cleanly separates concerns across UI, service orchestration, and ML/data layers while enabling continual online learning.
+
 ```mermaid
 graph TD
     subgraph UI_Layer
