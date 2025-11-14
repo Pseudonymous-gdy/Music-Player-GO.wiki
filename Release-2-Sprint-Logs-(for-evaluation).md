@@ -16,33 +16,33 @@ We hope to implement:
 
 ### NFR-1: User Interaction Data Logging & Reward Traceability
 
-* The system **shall continuously log** all relevant user interaction events (e.g., play, pause, skip, like) with **timestamped, loss-free, and ordered records** to support reliable reward definition in the reinforcement learning module.
-* The logging mechanism **shall not introduce noticeable latency** in UI response (e.g., additional UI latency < 100 ms per interaction on mid-range Android devices).
-* Logged data **shall be persisted and recoverable** across app restarts and transient network failures.
-* User interaction data collection **shall comply with privacy and consent requirements**, allowing users to opt in/out where required by policy.
+- The system shall continuously log all relevant user interaction events (e.g., play, pause, skip, like) with timestamped, loss-free, ordered records for reliable reward definition in the reinforcement learning module.
+- The logging mechanism shall not cause noticeable UI latency (e.g., < 100 ms extra latency per interaction on mid-range Android devices).
+- Logged data shall be persisted and recoverable after app restarts and transient network failures.
+- User interaction data collection shall comply with privacy and consent rules, letting users opt in/out as required by policy.
 
 ### NFR-2: Python–Kotlin Interface (Interoperability, Reliability, Performance)
 
-* The Android (Kotlin) client and Python recommendation service **shall communicate through a well-defined, versioned API contract**, such that backward-compatible changes do not break existing clients.
-* Request/response formats **shall be strictly validated** on both sides; invalid payloads must be rejected with clear error codes and logged for diagnostics.
-* Under normal network conditions (e.g., 4G/Wi-Fi), **end-to-end recommendation latency** (request → response received on device) **shall remain within an acceptable bound** (e.g., p95 < 500 ms).
-* The interface **shall handle network failures gracefully**, including timeouts and retries with exponential backoff, without crashing the app or blocking the UI thread.
-* All communication **shall be secure** (e.g., via HTTPS or equivalent), ensuring data confidentiality and integrity in transit.
+- Android (Kotlin) client and Python recommendation service must use a versioned API contract to avoid breaking existing clients with backward-compatible changes.
+- Both sides must strictly validate request/response formats; reject invalid payloads with clear error codes and log them for diagnostics.
+- Under normal networks (4G/Wi-Fi), end-to-end recommendation latency (request→device response) must stay within bounds (e.g., p95 < 500 ms).
+- The interface must handle network failures gracefully (timeouts, retries with exponential backoff) without app crashes or UI thread blocks.
+- All communication must be secure (e.g., HTTPS) to ensure data confidentiality and integrity in transit.
 
 ### NFR-3: Music Encoder (Performance, Consistency, Extensibility)
 
-* The music encoding module **shall produce fixed-dimensional feature vectors with a stable schema**, such that downstream models can rely on consistent input size and ordering across releases.
-* Encoding **shall be deterministic**: the same audio input under the same configuration shall always yield identical feature vectors.
-* The encoder **shall process a typical track within a predefined time budget** (e.g., < X seconds on the target server/processing environment) to avoid bottlenecking the training or recommendation pipeline.
-* The encoder architecture **shall be modular and extensible**, allowing future replacement or augmentation (e.g., with deep audio models) without breaking existing API contracts to the recommender.
+- Music encoding module must produce fixed-dimensional feature vectors with stable schema for downstream model reliability.
+- Encoding needs to be deterministic: same audio input + same config = identical feature vectors.
+- Encoder must process a typical track within a predefined time budget (e.g., < X seconds on target server) to avoid pipeline bottlenecks.
+- Encoder architecture should be modular and extensible for future updates (e.g., deep audio models) without breaking recommender API contracts.
 
 ### NFR-4: LinUCB-based Recommender (Robustness, Configurability, Observability)
 
-* The LinUCB implementation **shall consume user behavior logs and feature vectors via stable, typed interfaces**, ensuring compatibility with current and future data schemas.
-* Hyperparameters for LinUCB (e.g., exploration coefficient, regularization) **shall be configurable at runtime or via configuration files**, without code changes or redeployment of the mobile app.
-* The recommender **shall expose metrics and logs** (e.g., selection counts per arm, reward statistics, confidence bounds) to support monitoring, debugging, and future offline evaluation.
-* The design **shall allow integration of additional deep learning components** (e.g., neural encoders or LSTM-based preference models) without violating existing API contracts or degrading baseline LinUCB performance guarantees.
-* In case of model or service failure, the system **shall fall back to a safe default strategy** (e.g., popularity-based or random recommendations), ensuring the app remains functional.
+- LinUCB implementation must use stable, typed interfaces to consume user behavior logs and feature vectors (for schema compatibility).
+- LinUCB hyperparameters (e.g., exploration coefficient, regularization) need runtime/config-file configurability (no code changes/app redeployment).
+- Recommender shall expose metrics/logs (e.g., arm selection counts, reward stats, confidence bounds) for monitoring, debugging, and offline evaluation.
+- Design must enable integrating extra deep learning components (e.g., neural encoders, LSTM preference models) without breaking API contracts or harming baseline LinUCB performance.
+- System shall use a safe default strategy (e.g., popularity-based/random recommendations) to maintain app functionality if model/service fails.
 
 
 ## Workflow & Design (Use case modelling)
