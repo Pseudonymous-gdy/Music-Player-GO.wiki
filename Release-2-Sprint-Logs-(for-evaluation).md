@@ -82,7 +82,7 @@ sequenceDiagram
     loop While user is listening
         User ->> UI: Play / skip / like / etc.
         UI ->> API: Log user interaction
-        API ->> API: Compute reward from interaction
+        UI ->> UI: Compute reward from interaction
         API ->> RL: feedback(x_t,a, reward)
         RL ->> STORE: Update A,b and RNN state
     end
