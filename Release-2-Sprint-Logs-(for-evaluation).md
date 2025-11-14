@@ -42,7 +42,7 @@ graph TD
     API -->|Recommended song info| UI
 
     %% Feedback loop
-    UI -->|User interactions: play / skip / like| API
+    UI -->|Reward based on user interactions: play / skip / like| API
     API -->|"Feedback (x_t,a, reward)"| RL
     RL -->|Update parameters| STORE
 ```
