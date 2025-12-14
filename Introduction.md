@@ -123,3 +123,190 @@ flowchart TB
   D1 --> D5
   D2 --> D5
 ```
+
+## Release 3 Architecture
+
+```mermaid
+sequenceDiagram
+    %% Participants
+    participant App as "Mobile App (Kotlin)"
+    participant API as "Recommendation API (Python)"
+    participant Enc as "SongFeatureEncoder"
+    participant Rec as "Recommender (LinUCB / LinUCB+RNN)"
+    participant Store as "Feature / Parameter Store"
+    participant FB as "Firebase (Analytics)"
+    participant Ingest as "Behavior Ingestion & Aggregation"
+
+    %% Initial request
+    App->>API: Select playlist / press "Play"\n(playlist metadata, song IDs)
+
+    %% Prepare song features
+    API->>Enc: encodeOrLookup(song IDs)
+    Enc->>Store: Query existing song feature vectors
+    Store-->>Enc: Existing feature vectors
+    Enc-->>API: Feature vectors for playlist\n(missing ones encoded if needed)
+
+    %% Recommendation call
+    API->>Rec: recommend(features, user config)\n(LinUCB or LinUCB+RNN)
+    Rec->>Store: Load A, b, RNN parameters
+    Store-->>Rec: Current A, b, RNN weights
+    Rec-->>API: Top-N recommended songs
+    API-->>App: Recommended song info
+    App->>App: Display UI & start playback
+
+    %% Online interaction & feedback loop
+    loop While user is listening
+        App-->>API: Low-latency events:\nplay / skip / favorite,\nlistening time
+        App-->>FB: Analytics event (optional)
+        FB-->>Ingest: Mirrored event\n(delayed cloud log)
+        API->>Ingest: Forward local event
+        Ingest->>Rec: Compute scalar reward r_t\nand call feedback(item, r_t)
+        Rec->>Store: Update A, b, RNN\n(write back to parameter store)
+    end
+```
+
+```mermaid
+classDiagram
+
+  class MusicItem {
+    +id: int|string
+    +features: np.ndarray
+    +name: str
+    +artist: str
+    +MusicItem(id, features, name, artist)
+    +load_x(storage, id_col)
+  }
+
+  class Recommender {
+    -storage: str
+    -playlist: list~MusicItem~
+    -alpha: float
+    -l2: float
+    -policy: str  %% "LinUCB" or "LinUCB+"
+    -discount: float
+    -_A: dict
+    -_b: dict
+    -rnn_model: RNN
+    -last_selected_id
+    +Recommender(storage, playlist, alpha, l2, initialization, policy, discount, **kwargs)
+    +load_params()
+    +save_params()
+    +selection(n): list~MusicItem~
+    +add_item(item)
+    +remove_item(item)
+    +feedback(item, reward)
+  }
+
+  class RNN {
+    +dim: int
+    +hidden_size: int
+    +storage: str
+    +nonlinearity: str
+    -W_ih
+    -b_ih
+    -W_hh
+    -b_hh
+    -W_output
+    -b_output
+    -X_t_1
+    -h_t_1
+    -beta_t
+    +forward(feature, h0)
+    +save_model()
+    +load_model()
+    +load_model_from_pretrained(path)
+    +train_per_update(features, reward, lr)
+  }
+
+  class UserSimulator {
+    +dim: int
+    +global_drift_std: float
+    +temp_decay: float
+    +merge_lambda: float
+    +noise_std: float
+    +reward_mode: str
+    +logistic_temp: float
+    -rng
+    -t: int
+    -global_pref: np.ndarray
+    -temp_pref: np.ndarray
+    +reset(resample_global)
+    +get_realtime_pref(): np.ndarray
+    +step(item_or_feature, return_info)
+  }
+
+  class SongFeatureEncoder {
+    +categorical_cols
+    +tag_cols
+    +numeric_cols
+    +index_map
+    +numeric_stats
+    +numeric_order
+    +numeric_offset
+    +dimension: int
+    +SongFeatureEncoder(categorical_cols, tag_cols, numeric_cols)
+    +fit(df)
+    +transform(df)
+    +transform_row(row)
+  }
+
+  %% Relationships
+  Recommender "1" o-- "*" MusicItem : manages
+  Recommender "1" o-- "0..1" RNN : uses\n(LinUCB+)
+  SongFeatureEncoder ..> MusicItem : encodes\nfeatures
+  UserSimulator ..> MusicItem : consumes\nfeatures
+```
+
+```mermaid
+graph TD
+  %% ---------- UI & Cloud ----------
+  subgraph UI_Layer["UI Layer"]
+    App["Mobile App / Kotlin"]
+  end
+
+  subgraph Cloud_Services["Cloud Services"]
+    Firebase["Firebase (Analytics / Events)"]
+  end
+
+  %% ---------- Service Layer ----------
+  subgraph Service_Layer["Service Layer (Python API)"]
+    RecAPI["Recommendation API"]
+    Ingest["Behavior Ingestion & Aggregation"]
+  end
+
+  %% ---------- ML & Data Layer ----------
+  subgraph ML_Data_Layer["ML & Data Layer"]
+    SongFeatEnc["SongFeatureEncoder (metadata)"]
+    SongEncReal["SongEncoder (librosa + FMA, offline)"]
+    FeatureStore["Song Feature Store (CSV / NPZ)"]
+    ParamStore["Feature & Parameter Store (A, b, RNN)"]
+    RecCore["Recommender (LinUCB / LinUCB+RNN)"]
+    Trainer["TrainAdvancebyRealEncoder.py (offline trainer)"]
+    UserSimPool["UserSimulator Pool"]
+  end
+
+  %% ---------- Online recommendation flow ----------
+  App -->|"select / upload playlist,\nsong IDs"| RecAPI
+  App -->|"request recommendation"| RecAPI
+
+  RecAPI -->|"prepare / lookup\nsong features"| SongFeatEnc
+  SongFeatEnc --> FeatureStore
+  FeatureStore -->|"feature vectors\nfor playlist"| RecAPI
+
+  RecAPI -->|"features + user config\n(LinUCB vs LinUCB+)"| RecCore
+  RecCore -->|"load / save\nA, b, RNN"| ParamStore
+  RecCore -->|"top-N songs"| RecAPI
+  RecAPI -->|"recommended song info"| App
+
+  %% ---------- Behavior logging (local + Firebase) ----------
+  App -->|"low-latency events:\nplay / skip / favorite,\nlistening time"| Ingest
+  Firebase -->|"analytics events\n(delayed)"| Ingest
+  Ingest -->|"scalar rewards\n(O, L, Δt → r)"| RecCore
+
+  %% ---------- Offline pretraining with real embeddings ----------
+  SongEncReal -->|"persist song\nembeddings"| FeatureStore
+  FeatureStore -->|"song embeddings"| Trainer
+  Trainer -->|"simulated interactions\n(reward, β_t)"| UserSimPool
+  Trainer -->|"pretrain LinUCB+RNN\non real embeddings"| RecCore
+  Trainer -->|"save pretrained\nA, b, RNN"| ParamStore
+```
